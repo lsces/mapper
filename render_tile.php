@@ -54,14 +54,13 @@ if( !in_array( $rawLayer, $mapsetInfo['layerList'] ?? [], true ) ) {
 }
 
 // Same permission boundary display_map2.php's live path already enforces - a cached tile must
-// not leak content a given viewer isn't allowed to see. Only guards the cache-miss/render path,
-// though: a cache HIT is a plain static file served straight by nginx (see tiles.conf), so it
-// never reaches this check - accepted tradeoff of file-based caching, same as how
-// storage/attachments' own access control lives at the nginx auth_request layer, not re-checked
-// by PHP per file read. Cache is shared across every site (see MAPS_DIR below), so this is a
-// once-only cost per mapset/layer/tile - the first site to render it benefits every other site's
-// requests for the same tile too, not just its own.
-$allowed = $map ? $map->hasViewPermission() : $gBitUser->hasPermission( 'p_mapper_list_maps' );
+// not leak content a given viewer isn't allowed to see. This runs on every request, hit or miss:
+// nginx sends the whole /tiles/mapsrv/ route here (see webstack's tiles.conf, no try_files
+// fast-path), so a cache hit is checked too. (The shared /tiles/<style>/ cache and pre-tiled
+// historic imagery sets are served without PHP and are public by design.) Cache is shared across
+// every site (see MAPS_DIR below), so rendering is a once-only cost per mapset/layer/tile - the
+// first site to render it benefits every other site's requests for the same tile too.
+$allowed = $map ? $map->hasViewPermission() : $gBitUser->hasPermission( 'p_mapper_view' );
 if( !$allowed ) {
 	http_response_code( 403 );
 	exit;

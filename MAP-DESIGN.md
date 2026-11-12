@@ -100,7 +100,15 @@ at load time or on *Refresh*; an edited description is never overwritten.
 - Queryable layers need a `TEMPLATE` (and usually `HEADER`/`FOOTER`) for the Info popup.
 - Loading reads the layers into the map's records, so *Refresh* resets per-layer queryable flags.
 
-## 7. Checklist before loading
+## 7. Who can see the map
+
+A newly loaded map is visible to everyone who has `p_mapper_view` (Anonymous, by default). If the map is
+licensed, private or unfinished, restrict **the map itself** with the protector package's access settings after
+loading it; do not raise the role of its settings rows, which only makes the map load with no layers (see
+`MANUAL.md`, *Permissions*). The map's tiles are checked too, but a pre-tiled imagery set or the shared
+OpenStreetMap-style cache is served without a permission check - never use one for restricted data.
+
+## 8. Checklist before loading
 
 - Folder has the `.map`, its data, and `tiles/reference.png`.
 - `SHAPEPATH`, `CONNECTION` and `REFERENCE IMAGE` are relative to the folder.

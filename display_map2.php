@@ -58,7 +58,7 @@ if( $map ) {
 	// verified live for view.php/edit.php, see protector/CLAUDE.md.
 	$map->verifyViewPermission();
 } else {
-	$gBitSystem->verifyPermission( 'p_mapper_list_maps' );
+	$gBitSystem->verifyPermission( 'p_mapper_view' );
 }
 
 $gBitSystem->setBrowserTitle( 'Map - '.$mapset['title'] );
@@ -82,9 +82,9 @@ if( $gdalWmsPath && is_readable( $gdalWmsPath ) && preg_match( '#<ServerUrl>(.*?
 } else {
 	// Classic MapServer mapset - one on-demand-cached tile layer per registry layerList entry.
 	// URL is the real /tiles/mapsrv/<mapset>/<layer>/{z}/{x}/{y}.png path (see webstack's
-	// nginx/snippets/tiles.conf), not a direct render_tile.php link - nginx try_files serves a
-	// cache HIT as a plain static file with no PHP/kernel bootstrap involved at all, only a MISS
-	// reaches render_tile.php (see that file's own doc comment). Mapset URL segment is the real
+	// nginx/snippets/tiles.conf), not a direct render_tile.php link - nginx routes every request
+	// for that path to render_tile.php (hit or miss; it applies the view check and serves a cached
+	// tile with readfile(), see that file's own doc comment). Mapset URL segment is the real
 	// Map's own slug (never the internal 'content_<id>' resolvedKey form) so render_tile.php's
 	// lookup always matches what a hand-typed /mapper/map2/<slug> URL would resolve to.
 	$mapsetUrlKey = $map ? Map::slugify( $map->getTitle() ) : $resolvedMapsetKey;

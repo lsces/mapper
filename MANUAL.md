@@ -245,7 +245,7 @@ manually-maintained registry entry.
 Returns `['mapset' => [...], 'mapCgiPath' => ..., 'gdalWmsPath' => ..., 'resolvedKey' => ...,
 'map' => ?Map]` — callers branch permission logic on whether `map` came back non-null
 (protector-aware `$map->hasViewPermission()`/`verifyViewPermission()` for a real object, vs. the
-registry's blanket `p_mapper_list_maps`/`p_mapper_view` permission check otherwise).
+registry's blanket `p_mapper_view` permission check otherwise).
 
 ### Slugs
 
@@ -433,18 +433,50 @@ whatever the sync source happens to have.
 
 ## Permissions
 
-Three permissions, checked via the standard `LibertyContent` mechanism
-(`mViewContentPerm`/`mUpdateContentPerm`/`mAdminContentPerm` on `Map`, `p_mapper_list_maps`/
-`p_mapper_edit`/`p_mapper_admin`). A real `Map` object is additionally
-protector-aware — `Map::load()` calls `getServicesSql( 'content_load_sql_function', ..., $this )`
-so per-object role restrictions set via the protector package are actually enforced (the base
-`LibertyContent`/`LibertyMime` `load()` never calls this itself; only a subclass override does).
+Four permissions, checked through the standard `LibertyContent` mechanism (`mViewContentPerm`/
+`mUpdateContentPerm`/`mAdminContentPerm` on `Map`):
 
-The legacy registry path has no per-object granularity — `p_mapper_list_maps` (registered users)
-gates every registry mapset except the public `test` demo, which uses the more permissive
-`p_mapper_view`. A bare `/mapper/display_map.php` URL (no explicit mapset/content_id) falls
-back to the `test` demo for a user who lacks the registry default's permission, rather than a
-login wall — an explicit `?mapset=<key>` still gets the normal permission-denied response.
+| Permission | Default role | Lets the user |
+|---|---|---|
+| `p_mapper_view` | Anonymous | view and list map archives (the list page, the viewers, the map tiles) |
+| `p_mapper_create` | Editors | upload a new map |
+| `p_mapper_edit` | Editors | edit a map and its layers |
+| `p_mapper_admin` | Administrators | administer map archives |
+
+(Earlier versions had a second, registered-only permission for viewing archives, `p_mapper_list_maps`, next to
+`p_mapper_view` for a public demo map. The demo map is now an ordinary map, and one permission is enough: the
+default is that maps are visible to everyone, and a map that should not be is restricted as described below. An
+existing installation keeps the old permission row, unused; give `p_mapper_view` to the roles that held it, then
+delete the old one on the Permissions admin page.)
+
+### Securing maps
+
+Mapper uses Liberty's general security model - nothing here is mapper-specific - at three levels, from broad to fine:
+
+1. **The whole package.** Take `p_mapper_view` away from Anonymous (and give it to Registered, or to the roles you
+   choose) and every map needs a login. The top-bar *Mapper* menu follows the same permission, so someone without it
+   does not see the menu either.
+2. **One map.** A map is a Liberty content object, so the **protector** package can restrict it to chosen roles.
+   `Map::load()` calls the content-load hook that protector uses, so the restriction holds in every place a map is
+   read: the list, the details page, both viewers and the tile requests. A user outside the roles gets the normal
+   permission response, not an empty map. Use this for licensed or private data.
+3. **The rows of a map.** A map's settings (extent, data folder, projection and its layers) are `liberty_xref` rows
+   in the `general` and `layers` groups. Every xref group and item has a role, and a row is shown only to someone
+   who has that role - and the viewer reads these rows through the same filter. The mapper creates them for
+   **Anonymous**, since the viewer cannot draw a map without its layers and the rows hold only technical settings;
+   if a group or item is raised to a higher role, everyone below it sees a map with no layers and the message
+   *The requested map could not be found*. To keep a map private, restrict the map (2), not its rows.
+
+Tiles follow the same rule for a map object: the on-demand tile route (`/tiles/mapsrv/...`) always goes through
+`render_tile.php`, on a cache hit as well as a miss, and that script applies the same view check, so a restricted
+map's tiles are refused to someone outside its roles. Two kinds of tile are **not** checked, because the web server
+hands them out without starting PHP: the shared OpenStreetMap-style tile cache (`/tiles/<style>/...`, served by
+`tile.php`, which has no knowledge of maps or users) and any pre-tiled historic imagery set served straight from disk.
+Both are meant to be public data; do not put anything confidential in a mapset served that way (see *Tile serving
+& caching*).
+
+The legacy registry path (a mapset defined in a site's registry file rather than as a map object) has no per-object
+granularity: it needs `p_mapper_view`, and nothing finer.
 
 ## Deployment / sites
 

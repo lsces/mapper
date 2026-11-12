@@ -51,7 +51,7 @@ class Map extends LibertyMime
 			],
 		);
 
-		$this->mViewContentPerm   = 'p_mapper_list_maps';
+		$this->mViewContentPerm   = 'p_mapper_view';
 		$this->mUpdateContentPerm = 'p_mapper_edit';
 		$this->mAdminContentPerm  = 'p_mapper_admin';
 	}
