@@ -1,8 +1,5 @@
 <?php
 /**
- * @package mapper
- * @subpackage functions
- *
  * On-demand tile cache for classic MapServer-backed mapsets (the non-renderd, non-XYZ-tile-
  * backed ones - meridian, opmplc, vmdvec, zoomstack, over_gb, etc). display_map2.php's Leaflet
  * layer used to hit /cgi-bin/mapserv live via a WMS GetMap request on every single pan/zoom,
@@ -15,6 +12,9 @@
  * already uses, just generated on demand from a live mapserv call instead of a pre-populated
  * renderd cache. display_map2.php points classic mapsets' layers at this via a plain 'xyz' tile
  * URL now, same as any renderd-backed mapset - no separate WMS code path needed client-side.
+ *
+ * @package mapper
+ * @subpackage functions
  */
 namespace Bitweaver\Mapper;
 

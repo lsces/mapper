@@ -1,7 +1,5 @@
 <?php
 /**
- * @package mapper
- *
  * Shared mapset resolution - used by display_map.php, html/script.php, and display_map2.php,
  * so the registry-merge logic (old mapsets_inc.php/mapper_mapsets.php) and the newer
  * content_id/xref lookup (real Map objects, see includes/classes/Map.php) each only exist in
@@ -14,6 +12,8 @@
  * something to paper over here), the "explicit key given but not found" 404 vs "no key given,
  * fall back to default" distinction, and display_map.php's own anonymous-user soft-fallback
  * to the public 'test' demo.
+ *
+ * @package mapper
  */
 namespace Bitweaver\Mapper;
 

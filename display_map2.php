@@ -6,9 +6,6 @@
  * All Rights Reserved. See below for details and a complete list of authors.
  * Licensed under the GNU LESSER GENERAL PUBLIC LICENSE. See http://www.gnu.org/copyleft/lesser.html for details
  *
- * @package mapper
- * @subpackage functions
- *
  * display_map2 - Leaflet-based replacement for display_map, dropped straight into the normal
  * Bitweaver page shell (header/footer intact) instead of the classic MapServer CGI/frameset
  * choreography (see mapper/CLAUDE.md). Resolution itself (registry key or real Map content_id)
@@ -32,6 +29,9 @@
  *
  * Still not done: legend and info/tool panels, WMS support for anything the *_gdalwms.xml
  * sidecar check misses.
+ *
+ * @package mapper
+ * @subpackage functions
  */
 
 require_once( '../kernel/includes/setup_inc.php' );

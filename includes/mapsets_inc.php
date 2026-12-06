@@ -1,7 +1,5 @@
 <?php
 /**
- * @package mapper
- *
  * Registry of selectable mapsets (mapfile + layer config), for mapsets that don't have a real
  * Map content object yet. The public package demo ('test') has been migrated to a real Map
  * (content_id 16, title 'test' - matches this key exactly, so every existing 'test' reference
@@ -26,6 +24,8 @@
  * Used to be a single hardcoded constant in scripts/param1.js, which broke
  * as soon as a second mapfile with a different EXTENT existed - see
  * mapper/CLAUDE.md.
+ *
+ * @package mapper
  */
 return [
 	'default' => 'test',

@@ -1,11 +1,11 @@
 <?php
 /**
- * @package mapper
- *
  * ScriptFrame's own page - loaded by map_blank.html's Load1(). PHP (not
  * static html) so it can resolve the site's selectable mapset server-side
  * - see includes/mapsets_inc.php. Not read by mapserv, so no MapServer
  * template magic-string requirement here.
+ *
+ * @package mapper
  */
 require_once( '../../kernel/includes/setup_inc.php' );
 $gBitSystem->verifyPackage( 'mapper' );

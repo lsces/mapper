@@ -13,13 +13,13 @@ use Bitweaver\KernelTools;
 define( 'MAPPER_CONTENT_TYPE_GUID', 'mapper' );
 
 /**
-* @package mapper
-*
 * A Map is a plain LibertyMime content item - title + one uploaded .map file. No own table:
 * content_id is the sole identity (unlike FisheyeImage/StockAssembly's own image_id/assembly_id -
 * those need an owned table for typed fields like width/height; Map's equivalent "extra fields"
 * (EXTENT, SHAPEPATH, EXCL, per-layer LAYER rows) go through the generic Xref system
 * instead - see admin/schema_inc.php and mapper/CLAUDE.md).
+*
+* @package mapper
 */
 class Map extends LibertyMime
 {
