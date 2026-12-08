@@ -17,7 +17,7 @@ $gBitSystem->verifyPermission( 'p_mapper_create' );
  * Batch-import every *.map file found directly inside an extracted archive - flat only, no
  * subdirectory recursion or SHAPEPATH rewriting (unlike fisheye's gallery-building recursion -
  * a mapfile bundle here is just many independent .map files pointing at data that already
- * exists on disk, not a self-contained per-item data tree - see mapper/CLAUDE.md). Returns any
+ * exists on disk, not a self-contained per-item data tree). Returns any
  * per-file errors, keyed by filename.
  */
 function mapper_process_archive( array &$pFileHash, int $pUserId ): array {

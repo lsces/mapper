@@ -8,10 +8,10 @@
  * tries it as a slug first, same as any other mapset key, before ever consulting this array.
  *
  * Sites with their own private mapsets (private data, not published to github) extend 'mapsets'
- * via an optional /etc/webstack/domains/{site}/mapper_mapsets.php returning the same shape,
+ * via an optional config/local/mapper_mapsets.php in the site root returning the same shape,
  * merged in by whichever entry point resolves the active mapset (see html/script.php). 'file' is
  * always resolved relative to MAPPER_PKG_PATH - never hardcode an absolute /srv/website/... path
- * here, that's what broke things between desktop and server deployments.
+ * here, as docroots differ between deployments.
  *
  * 'layerExclusive' (optional, defaults true if omitted - see html/script.php)
  * controls whether html/navi.html renders the per-layer toggles as radio
@@ -22,8 +22,7 @@
  * 'extent' must match the mapfile's own top-level EXTENT exactly - it's
  * what the toolbar's "Full Extent" button resets to (scripts/toolbar.js).
  * Used to be a single hardcoded constant in scripts/param1.js, which broke
- * as soon as a second mapfile with a different EXTENT existed - see
- * mapper/CLAUDE.md.
+ * as soon as a second mapfile with a different EXTENT existed.
  *
  * @package mapper
  */

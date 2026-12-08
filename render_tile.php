@@ -7,8 +7,7 @@
  * requests are always tile-grid-aligned (256x256, EPSG:3857 - see center_view_map2.tpl's
  * L.tileLayer.wms() call), so the response for a given z/x/y is pixel-identical to what a "real"
  * pre-rendered XYZ tile at that coordinate would be. This reshapes that into genuine z/x/y.png
- * files on disk, written once on first request and served directly by nginx thereafter (see
- * webstack's nginx/snippets/tiles.conf) - the same storage shape the OSM/renderd tile stack
+ * files on disk, written once on first request and served from there thereafter - the same storage shape the OSM/renderd tile stack
  * already uses, just generated on demand from a live mapserv call instead of a pre-populated
  * renderd cache. display_map2.php points classic mapsets' layers at this via a plain 'xyz' tile
  * URL now, same as any renderd-backed mapset - no separate WMS code path needed client-side.
@@ -17,6 +16,7 @@
  * @subpackage functions
  */
 namespace Bitweaver\Mapper;
+
 
 require_once( '../kernel/includes/setup_inc.php' );
 require_once( MAPPER_PKG_INCLUDE_PATH.'resolve_mapset_inc.php' );
@@ -55,10 +55,10 @@ if( !in_array( $rawLayer, $mapsetInfo['layerList'] ?? [], true ) ) {
 
 // Same permission boundary display_map2.php's live path already enforces - a cached tile must
 // not leak content a given viewer isn't allowed to see. This runs on every request, hit or miss:
-// nginx sends the whole /tiles/mapsrv/ route here (see webstack's tiles.conf, no try_files
+// nginx sends the whole /tiles/mapsrv/ route here (no try_files
 // fast-path), so a cache hit is checked too. (The shared /tiles/<style>/ cache and pre-tiled
 // historic imagery sets are served without PHP and are public by design.) Cache is shared across
-// every site (see MAPS_DIR below), so rendering is a once-only cost per mapset/layer/tile - the
+// every site (see BitMapper::tileCacheDir()), so rendering is a once-only cost per mapset/layer/tile - the
 // first site to render it benefits every other site's requests for the same tile too.
 $allowed = $map ? $map->hasViewPermission() : $gBitUser->hasPermission( 'p_mapper_view' );
 if( !$allowed ) {
@@ -66,18 +66,13 @@ if( !$allowed ) {
 	exit;
 }
 
-// Maps/ is a shared archive location (not per-site) - one cache per map, used by both this
-// on-demand cache and tile.php's renderd cache alike, both nested under {mapname}/tiles/ (see
-// that file's own doc comment for the full reasoning).
-const MAPS_DIR = '/srv/website/rdm/maps';
-
 // The cache lives in the map's own folder - Maps/<folder>/tiles/<layer>/... - not in a second folder
 // named after the title (which is what $rawMapset is): the title-named folder was a different name
 // from the data folder on almost every map, so each machine grew its own set of stray cache-only
 // folders and tiles cached on one machine were never found on another. A map loaded before folders
 // were recorded (no FOLDER record) keeps the title-named folder until it is refreshed.
 $cacheFolder = $map ? $map->recordedFolder() : '';
-$cacheDir = MAPS_DIR.'/'.( $cacheFolder !== '' ? $cacheFolder : $rawMapset ).'/tiles/'.$rawLayer.'/'.$z.'/'.$x;
+$cacheDir = BitMapper::tileCacheDir( $cacheFolder, $rawMapset ).'/'.$rawLayer.'/'.$z.'/'.$x;
 $cacheFile = $cacheDir.'/'.$y.'.png';
 
 if( !is_file( $cacheFile ) ) {
@@ -92,7 +87,7 @@ if( !is_file( $cacheFile ) ) {
 	$minY = $originShift - ( $y + 1 ) * $tileSize;
 
 	// Invoked as a plain CGI program rather than round-tripping through /cgi-bin/mapserv over
-	// HTTP - same technique already documented for mode=browse testing (see mapper/CLAUDE.md).
+	// HTTP - same technique already documented for mode=browse testing.
 	// Picks up /etc/mapserver.conf's MS_MAP_PATTERN etc automatically, same as any other mapserv
 	// invocation - no need to replicate that config here.
 	$queryString = http_build_query( [

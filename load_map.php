@@ -21,7 +21,7 @@ $gBitSystem->verifyPermission( 'p_mapper_create' );
 const LOAD_MAP_BATCH = 10;
 
 $mapper = new BitMapper();
-$baseDir = rtrim( $mapper->mSettings['maps_dir'], '/' );
+$baseDir = BitMapper::mapsDir();
 
 /**
  * Every <dir>/<file>.map directly under $pBaseDir whose title does not already belong to a Map,

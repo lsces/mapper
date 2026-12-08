@@ -1,7 +1,6 @@
 # Mapper Package — Reference Manual
 
-How the package actually works today. For the history of *why* — decisions, bugs found, wrong
-turns — see `CLAUDE.md`'s dated session log instead; this file only tracks current behaviour.
+How the package actually works today. This file only tracks current behaviour.
 
 ## What this is
 
@@ -67,7 +66,7 @@ otherwise need an owned table go through generic `liberty_xref` rows instead:
 |---|---|---|---|
 | `EXTENT` | `general` | `DATA` (JSON blob) | `{minX,minY,maxX,maxY}`, too long for `XKEY` |
 | `SHPPATH` | `general` | `DATA` (blob) | `SHAPEPATH` as the mapfile wrote it — absolute for older maps, folder-relative (`.`, `data`) for maps following the folder rule below; too long for `XKEY` |
-| `FOLDER` | `general` | `XKEY` (short) | The folder of the maps folder this map was loaded from (e.g. `osm_iom_2012`) — template `value`. Lets folder-relative paths be resolved; see *Self-contained map folders* |
+| `FOLDER` | `general` | `XKEY` (short) | The folder of the maps folder this map was loaded from — template `value`. Lets folder-relative paths be resolved; see *Self-contained map folders* |
 | `EXCL` | `general` | `XKEY` (`'0'`/`'1'`) | Exclusive (radio-button) vs independent (checkbox) layer selection — template `value` |
 | `OVERVIEWHEIGHT` | `general` | `XKEY` (int) | Per-mapset overview-box height override in `display_map2.php`; unset = 150px default — template `value` |
 | `PROJECTION` | `general` | `XKEY` (short) + `XKEY_EXT` (full) | `init=epsg:27700` → `XKEY="epsg:27700"`, full original string in `XKEY_EXT(250)` — template `value` |
@@ -109,15 +108,14 @@ depending on a per-upload form checkbox (which can't sensibly apply one value ac
 batch-archive import of many unrelated files). Precedence when storing: the mapfile's own comment
 wins if present; otherwise, on a brand new object with no existing `EXCL` row, it defaults to
 `'0'` (non-exclusive/independent-checkboxes) — exclusive is opt-in, never assumed. Genuinely
-exclusive (pick-one-of-several-editions) mapsets need the comment explicitly; as of writing that's
-`iom_years`, `minisc_2019`/`_2026`, `omlras_gb`, `over_gb`.
+exclusive (pick-one-of-several-editions) mapsets need the comment explicitly.
 
 **The `# MAPPER: DESCRIPTION=...` comment convention** — same idea for the description, so it lives
 with the mapfile and survives a rebuild of the library. One comment line per paragraph, plain text
 (escaped and wrapped in `<p>` when stored, so no HTML is needed):
 
-    # MAPPER: DESCRIPTION=Isle of Man base map from OpenStreetMap, openstreetmap-carto style.
-    # MAPPER: DESCRIPTION=Pre-rendered tiles, zoom 6-18, covering the whole island.
+    # MAPPER: DESCRIPTION=Base map from OpenStreetMap, openstreetmap-carto style.
+    # MAPPER: DESCRIPTION=Pre-rendered tiles, zoom 6-18.
 
 It fills the description only when none was supplied: a description typed on the upload or edit
 form wins, and "Reload from disk" fills a blank description but never overwrites an edited one.
@@ -126,12 +124,12 @@ form wins, and "Reload from disk" fills a blank description but never overwrites
 one `Map` object per `.map` file found at the archive's top level, flat loop, no nesting.
 
 **Load maps from folder** (`load_map.php`, linked from the upload page) — scans the *Maps folder*
-admin setting (no default - blank switches the page off, so set it per site to only the maps that
+admin setting (a folder inside the site's storage; no default - blank switches the page off, so set it per site to only the maps that
 site should see; one `<name>/<name>.map` per subfolder), lists every map not
 yet imported (a Map with the same slug counts as imported) with its `DESCRIPTION`, and imports the
 ticked ones through the normal `Map::store()` path, at most 10 per submit. The list is re-scanned
 on every request, so it always shows what is still outstanding. Several folders can hold the same
-mapfile (the `over_gb` editions), so the list offers **one entry per title** (first folder wins) —
+mapfile (the editions of a multi-edition map), so the list offers **one entry per title** (first folder wins) —
 without that, a single ticked batch loads the same map several times over. Each import records the
 map's folder (the `FOLDER` record) and makes sure the site has its `storage/mapper/<folder>` link —
 see *Self-contained map folders*.
@@ -146,9 +144,8 @@ the package root) — so these get rewritten to **absolute** paths anchored at `
 instead, at store time.
 
 That absolute path is anchored to *whichever server did the uploading* — fine until that DB and
-storage state gets mirrored to a different server with a different docroot layout (desktop's
-`bitweaver5`+`lsces` split vs. a real server's own `lsces` docroot). `fixRelativePaths()` is
-therefore public and safe to call repeatedly — it matches either a relative `../` prefix *or* an
+storage state gets copied to a different server or site with a different docroot layout.
+`fixRelativePaths()` is therefore public and safe to call repeatedly — it matches either a relative `../` prefix *or* an
 already-absolute `/srv/website/<any-domain>/mapper/...` prefix (any domain, including the
 current one) and rewrites both to the *current* server's `MAPPER_PKG_PATH`. `resolve_mapset_inc.php`
 calls it on every content_id resolve (idempotent, cheap no-op once already correct) — self-heals
@@ -184,8 +181,8 @@ Maps loaded before the rule have absolute paths. They keep working: another site
 is rewritten onto the current site's, with the case correction noted above.
 
 **Deliberate exceptions**, shown in the archive tab as `OK (tile connector)` / `OK (multi-edition)` rather than "to fix" (`Map::folderException()`): tile maps read their GDAL
-connector from a shared `data` directory (absolute `SHAPEPATH`), and the multi-edition maps
-(`over_gb`, `omlras_gb`) read their editions from sibling folders.
+connector from a shared `data` directory (absolute `SHAPEPATH`), and multi-edition maps
+read their editions from sibling folders.
 
 **The Mapper Archive tab** (Mapper admin page) lists every map — the maps folder's files merged with
 the loaded records — one line each: status (loaded / not loaded / not in folder), whether the record
@@ -266,9 +263,9 @@ as an XML/HTML-safe token internally (WMS capabilities, form names) — it does 
 spaces, quotes, or a leading digit, so the convention has to hold at that layer regardless of what
 the DB could otherwise tolerate.
 
-Standard: **Title Case, underscore-separated, year trailing.** `GB`, `OSM`, `RAS`, and `IOM` are
+Standard: **Title Case, underscore-separated, year trailing.** Acronyms such as `GB`, `OSM` and `RAS` are
 kept fully uppercase as whole tokens rather than title-cased. Examples: `Meridian_GB_2014`,
-`OSM_Carto_GB`, `VectorMap_District_GB_2020`, `RAS_250_2026`, `IOM_Years`.
+`OSM_Carto_GB`, `VectorMap_District_GB_2020`, `RAS_250_2026`.
 
 Renaming either the title or the `.map` `NAME` has two real costs, not just a cosmetic change:
 existing links using the old slug break (`Map::lookupBySlug()` won't find the new one), and the
@@ -278,8 +275,7 @@ sees real traffic, rather than renaming casually afterward.
 
 ## Pretty URLs
 
-All implemented as nginx rewrites (`bitweaver_rewrites.conf`, shared; plus desktop's separate
-inline duplicate in its own local vhost — both need updating together, not DRY):
+All implemented as web server rewrites (nginx), supplied by the site's configuration:
 
 - `/mapper/map/<name>` → `display_map.php?mapset=<name>` (classic frameset)
 - `/mapper/map2/<name>` → `display_map2.php?mapset=<name>` (Leaflet)
@@ -293,12 +289,13 @@ one) rather than the generic `/index.php?content_id=` dispatcher.
 ## Tile serving & caching
 
 Two independent tile mechanisms, both ultimately reached via `/tiles/...` nginx locations, and
-both storing their cache in the **same shared location** —
-`Maps/<mapname>/tiles/` on the archive disk (`/media3/Maps` on srv9, `/home/media1/Maps` on
-desktop, `/srv/firebird/Maps` on srv10 — see `/etc/webstack/CLAUDE.md` for why srv10's differs),
-reached via the uniform junction `/srv/website/rdm/maps`. One
-cache per map, genuinely shared across every site — `lsces` and `rdmcloud` rendering the same
-mapset/layer/tile now populate the same cache entry, not two separate copies.
+both storing their cache in a `tiles/` folder inside the map's own folder, so sites whose links reach
+the same folder share one cache.
+
+**Folder settings** name folders inside the site's `storage/`, never filesystem paths, because settings
+travel with the database. Each machine makes the link to its own disk: `storage/mapper/_archive` (the
+*Maps folder* setting) to the maps, and `storage/mapper/_connectors` to the tile connector files. A map
+with no folder to cache in uses `storage/mapper/_tiles/`.
 
 ### `/tiles/mapsrv/<mapset>/<layer>/{z}/{x}/{y}.png` — on-demand cache for classic mapsets
 
@@ -330,14 +327,12 @@ coordinate — can't cleanly tell those apart from mapserv's output alone), retu
 502** — a 502 means "upstream is down", which this isn't; 404 matches `tile.php`'s own convention
 for "no tile here" and avoids reading as a real outage to any log/monitoring tooling.
 
-**Ownership gotcha**: this cache directory needs to be writable by whichever user PHP-FPM actually
-runs as (`nginx` on all three machines) — `Maps/` also holds read-only archive source data owned
-differently in places (`firebird:firebird` on srv10, matching that machine's `/srv/firebird`
-convenience-partition choice), and a stray `chown -R firebird:firebird` across the *whole* `Maps/`
-tree will silently block every on-demand tile write, surfacing as a confusing wall of 502s with
-nothing useful in any log (PHP never throws here — it's a deliberate, silent
-`mkdir()`/`file_put_contents()` failure, not a crash). Worth checking ownership first if on-demand
-tiles ever mysteriously stop caching.
+**Ownership gotcha**: this cache directory needs to be writable by the user PHP-FPM runs as. `Maps/`
+also holds archive source data that may be owned differently, and a recursive `chown` across the
+*whole* `Maps/` tree can silently block every on-demand tile write, surfacing as a confusing wall of
+502s with nothing useful in any log (PHP never throws here — it's a deliberate, silent
+`mkdir()`/`file_put_contents()` failure, not a crash). Check ownership first if on-demand tiles ever
+stop caching.
 
 **Known WMS gotcha**: MapServer 8.x rejects a `GetMap` request without an explicit `STYLES` param,
 even an empty one (`"Missing required parameter STYLES"`) — Leaflet's own WMS layer always sends
@@ -355,10 +350,10 @@ enough to matter; not pre-built speculatively.
 
 ### `/tiles/<style>/{z}/{x}/{y}.png` — shared renderd/OSM tile cache
 
-For mapsets backed by a pre-generated `renderd`/`mod_tile`-style tile cache (`osmcarto_gb`,
-`osm_tiles_iom`, etc) — detected in `display_map2.php` by the presence of a `*_gdalwms.xml`
+For mapsets backed by a pre-generated `renderd`/`mod_tile`-style tile cache — detected in
+`display_map2.php` by the presence of a `*_gdalwms.xml`
 sidecar file (the same GDAL WMS/TMS connector the classic mapfile's own `DATA` directive already
-points at). Served by the shared, domain-independent `/etc/webstack/tiles/tile.php` (no kernel
+points at). Served by a shared, domain-independent `tile.php` belonging to the web server setup rather than this package (no kernel
 bootstrap — genuinely stateless, reads straight from renderd's own metatile files under
 `Maps/<style>/tiles/` on disk). `display_map2.php` strips the sidecar's `<ServerUrl>` down to its
 path component (`parse_url(..., PHP_URL_PATH)`) so the browser fetches same-origin rather than a
@@ -374,34 +369,26 @@ ever runs.
 
 ## Storage layout
 
-- **`storage/mapper/<dataset>/`** — source raster/vector data (`SHAPEPATH`). Server-side only,
-  nginx `deny all`s it (mapserv reads it directly off disk, never over HTTP). Symlinked to the
-  shared `Maps/<name>/` archive per machine (`/media3/Maps/<name>` on srv9, `/home/media1/Maps/<name>`
-  on desktop, `/srv/firebird/Maps/<name>` on srv10) rather than duplicated per site (renamed from
-  `OS-Data` — see `/etc/webstack/CLAUDE.md` for the full migration). Each map's own
-  `Maps/<name>/source/` holds the original downloaded archive it was built from, where one exists.
-  A copy of the `.map` file itself also lives in each `Maps/<name>/` folder (source: each server's
-  own local `/etc/webstack/mapserver/`, not git-tracked) — its presence flags a working mapset,
-  its absence means raw/not-yet-built data only. A mapfile that layers several editions as
-  parallel-viewable exclusive layers (`over_gb`, `omlras_gb` — same pattern as `iom_years`' year
-  sheets) carries a copy in each edition's own folder, since each edition is independently a real
-  map in its own right and the combined mapfile is just one way of viewing them together.
-  A `storage/mapper/<folder>` link must point at the **root** of its maps-folder folder (an older
-  link pointing at a `data` subfolder, or at a shared data directory, breaks the folder rule —
-  see *Self-contained map folders*); new ones are created automatically when a map is loaded.
+- **`storage/mapper/<folder>/`** — source raster/vector data (`SHAPEPATH`). Server-side only,
+  nginx should `deny all` it (mapserv reads it directly off disk, never over HTTP). A link to the
+  map's own folder in the shared maps folder, so the data is not duplicated per site. It must point
+  at the **root** of that folder (a link to a `data` subfolder, or to a shared data directory, breaks
+  the folder rule — see *Self-contained map folders*); new links are created when a map is loaded.
+  A `Maps/<name>/source/` folder can hold the original download the map was built from. A mapfile
+  that layers several editions as exclusive layers carries a copy in each edition's own folder,
+  since each edition is a map in its own right.
 - **`storage/maps/`** — MapServer's own generated CGI output (`IMAGEPATH`/`IMAGEURL`) for the
   classic frameset path. *Is* served by nginx. Each render is a uniquely-named, never-revisited
-  file — `/etc/webstack/cron.daily/mapper-maps-cleanup` deletes anything older than 2 days.
-- **`Maps/<mapname>/tiles/`** — the on-demand cache described above, genuinely shared across every
-  site (previously `storage/mapper_tiles/<mapset>/<layer>/`, per-site). No cleanup mechanism yet.
+  file, so run a daily job that deletes anything more than a couple of days old.
+- **`Maps/<mapname>/tiles/`** — the on-demand cache described above, shared by every site. No
+  cleanup mechanism yet.
 - **`storage/attachments/`** — standard Liberty attachment storage; a real `Map`'s uploaded
   `.map` file lives here (`<bucket>/<content_id>/<filename>.map`), gated by the generic
   `storage/attachments/` `auth_request` nginx location.
 
-All are excluded from the `firebird-backup`/`firebird-restore` DR sync scripts
-(`--exclude=maps --exclude=mapper`) — source/generated map data doesn't belong in a
-database-focused DR sync, and would otherwise silently trim a site's `storage/mapper` down to
-whatever the sync source happens to have.
+Leave `storage/maps` and `storage/mapper` out of any job that copies a site's `storage/` elsewhere
+for backup: it is source or generated map data, and a sync from a machine holding less of it would
+trim the destination.
 
 ## MapServer CGI semantics (verified empirically)
 
@@ -478,34 +465,17 @@ Both are meant to be public data; do not put anything confidential in a mapset s
 The legacy registry path (a mapset defined in a site's registry file rather than as a map object) has no per-object
 granularity: it needs `p_mapper_view`, and nothing finer.
 
-## Deployment / sites
+## Deployment
 
-Every site-specific mapfile, plus `/etc/mapserver.conf` itself, are **not git-tracked** —
-deliberately outside the public `mapper` repo (mapfiles reference private bulk map data) —
-manual symlinks into `/etc/webstack/mapserver/` on every environment.
-`mapserver.conf`'s `MS_MAP_PATTERN` (`^/srv/website/[^/]+/(mapper/|storage/attachments/)`)
-covers desktop, the server-shared `_bw5` checkout, and any per-site symlink — widened to include
-`storage/attachments/` specifically so real `Map` objects' uploaded files (which live in generic
-Liberty attachment storage, not the `mapper/` package tree) can be handed straight to MapServer.
-
-**Sites currently running mapper**, as of writing:
-- **`lsces`** (desktop, srv9, srv10) — the production/DR-mirrored domain. srv10 is authoritative;
-  desktop and srv9 receive it via `firebird-backup`/`firebird-restore`. srv10 only carries a
-  small, deliberately cherry-picked subset of real `Map` objects and legacy registry mapsets
-  (disk space is tight there); srv9 and desktop have historically carried the full archive.
-- **`rdmcloud.uk`** (live on srv9 only) — a genuinely separate private cloud service, deliberately
-  kept *out* of the srv10-authoritative backup chain, existing specifically so `lsces` doesn't
-  have to serve two incompatible roles (clean DR mirror *and* active development/test bed) at
-  once. Has its own DR topology instead (srv9-only `rdmcloud-backup` cron job, reverse direction
-  from every other domain): a passive, un-enabled standby fully populated on srv10, and a real,
-  accessible dev copy on desktop — see `/etc/webstack/CLAUDE.md` for the mechanics. Has its own
-  isolated `storage/mapper_tiles` cache, own theme, own Firebird DB (`rdmcloud` alias in the
-  shared `databases.conf`).
+Site mapfiles and `/etc/mapserver.conf` are not part of this package. `mapserver.conf`'s
+`MS_MAP_PATTERN` must allow both the package tree and Liberty attachment storage, for example
+`^/srv/website/[^/]+/(mapper/|storage/attachments/)`, so that a `Map` object's uploaded file can be
+handed straight to MapServer.
 
 ## Known limitations (as of writing)
 
 - Legacy registry mapsets have no per-object permission granularity (see Permissions above).
-- `storage/mapper_tiles/` has no size cap or cleanup cron.
+- The on-demand tile cache has no size cap or cleanup job.
 - The generic xref `data`-blob JSON display has no dedicated template — `EXTENT`'s JSON and
   `LAYER`'s per-layer metadata both render as raw escaped JSON text via the `text` template's
   generic blob column. A `json` xref template (decode + render as a name/value list) would fix
@@ -526,5 +496,4 @@ Liberty attachment storage, not the `mapper/` package tree) can be handed straig
   title slug, which differs from the data folder's (dataset-derived) name on almost every map, so each
   machine grew a second cache-only folder next to the real one and tiles cached on one machine were never
   found on another. A `Map` with a recorded folder now caches inside that folder; one without (not yet
-  refreshed) still uses the title slug. Existing title-named caches are moved across with
-  `ops/mapper-cache-to-folders.py` (private notes repo), after *Refresh all* has given every map a folder.
+  refreshed) still uses the title slug.

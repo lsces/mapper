@@ -16,16 +16,13 @@ hasHTMLLegend = true;
 //this file is loaded before that block runs and gets its variables
 //overwritten there either way. fullExtent used to be a single hardcoded
 //constant here ("213000 464300 250900 505524" - the IOM box) which broke
-//as soon as a second mapfile with a different EXTENT existed - see
-//mapper/CLAUDE.md.
+//as soon as a second mapfile with a different EXTENT existed.
 
 //url to the page that contains the information
 //(order as in layerList)
 var layerLinkURL = new Array();
 layerLinkURL[0] = "";
-//layerLinkURL[1] = "https://lsces.uk/bitweaverdev/mapper/images/IOM1906Notes.html";
-//layerLinkURL[2] = "https://lsces.uk/bitweaverdev/mapper/images/IOM1940Notes.html";
-//layerLinkURL[3] = "https://lsces.uk/bitweaverdev/mapper/images/IOM1947Notes.html";
+//layerLinkURL[1] = "https://example.org/notes/layer1.html";
 
 //tooltips for the layer links
 //(order as in layerList)
@@ -94,7 +91,7 @@ furtherLink[7] = "";
 //URL
 //(order as in furtherLink)
 var furtherLinkURL = new Array();
-furtherLinkURL[0] = "https://lsces.uk";
+furtherLinkURL[0] = "https://mapserver.org";
 furtherLinkURL[1] = "https://mapserver.gis.umn.edu";
 furtherLinkURL[2] = "";
 furtherLinkURL[3] = "";
@@ -225,7 +222,7 @@ var LinkHeight = 600;
 //called QueryFrame instead - which has never existed anywhere in this
 //frameset (see templates/center_view_map.tpl's real frame list). Left
 //undefined before, so the popup path was silently unreachable and clicking
-//Info on a feature did nothing visible. See mapper/CLAUDE.md.
+//Info on a feature did nothing visible.
 var openNewWin = true;
 
 //***********properties for the status graphic (displayed when map is loaded)***************

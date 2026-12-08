@@ -4,7 +4,7 @@
  * so the registry-merge logic (old mapsets_inc.php/mapper_mapsets.php) and the newer
  * content_id/xref lookup (real Map objects, see includes/classes/Map.php) each only exist in
  * one place. Both entry points still coexist - not every mapset has been migrated to a real
- * Map content object yet - see mapper/CLAUDE.md.
+ * Map content object yet.
  *
  * Each caller keeps its own page-specific concerns around this: permission checking (the
  * content_id path is protector-aware via Map::load(), the registry path uses the blanket
@@ -16,6 +16,7 @@
  * @package mapper
  */
 namespace Bitweaver\Mapper;
+
 
 /**
  * @param int|null $pContentId already-validated positive int, or null
@@ -35,7 +36,7 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 	// default is itself a real Map's slug now ('test_rlp'), not a registry array key (the old
 	// 'test' stopgap entry has been retired - see mapsets_inc.php's own doc comment).
 	$mapsets = require( MAPPER_PKG_INCLUDE_PATH.'mapsets_inc.php' );
-	$siteMapsetsFile = '/etc/webstack/domains/'.$gBitDbName.'/mapper_mapsets.php';
+	$siteMapsetsFile = BIT_ROOT_PATH.'config/local/mapper_mapsets.php';
 	if( file_exists( $siteMapsetsFile ) ) {
 		$siteMapsets = require( $siteMapsetsFile );
 		if( !empty( $siteMapsets['mapsets'] ) ) {
@@ -81,8 +82,8 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 		// Self-healing, not just a one-shot fix at upload time - a real Map's stored file may
 		// have been uploaded on a different server (its SYMBOLSET/TEMPLATE/etc paths baked
 		// absolute at that server's own MAPPER_PKG_PATH, see Map::fixRelativePaths()'s own doc
-		// comment) and this DB+storage state can end up mirrored elsewhere (firebird-restore,
-		// desktop <-> srv9/srv10) - cheap enough to re-run on every resolve (idempotent, no-op
+		// comment) and this DB+storage state can end up mirrored elsewhere (a database
+		// restore on another server) - cheap enough to re-run on every resolve (idempotent, no-op
 		// once already correct for the current server) rather than trying to catch every sync
 		// path that would otherwise need to remember to fix this up.
 		if( is_writable( $mapFilePath ) ) {
@@ -91,7 +92,7 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 
 		// mapserver.conf's MS_MAP_PATTERN explicitly allows storage/attachments/ (as well as
 		// the old registry's mapper/ tree) precisely so the real attachment path can be handed
-		// straight to MapServer here - no symlink dance needed, see mapper/CLAUDE.md.
+		// straight to MapServer here - no symlink dance needed.
 
 		// EXCL/OVERVIEWHEIGHT are short scalars living in XKEY (template 'value', see
 		// Map::upsertSingleXref()'s own doc comment) - EXTENT/SHPPATH are still in the DATA blob
@@ -131,7 +132,7 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 			// mapfile's own DATA directive - every XYZ mapset in this project has exactly
 			// one layer, so the first (only) match settles it for the whole mapset.
 			if( $gdalWmsPath === null && !empty( $decoded['data'] ) && preg_match( '/_gdalwms\.xml$/i', $decoded['data'] ) ) {
-				$gdalWmsPath = '/etc/webstack/mapserver/data/'.$decoded['data'];
+				$gdalWmsPath = BitMapper::gdalWmsDir().$decoded['data'];
 			}
 		}
 
@@ -164,7 +165,7 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 	return [
 		'mapset'      => $mapset,
 		'mapCgiPath'  => MAPPER_PKG_PATH.'map/'.$mapset['file'],
-		'gdalWmsPath' => '/etc/webstack/mapserver/data/'.$pResolvedMapsetKey.'_gdalwms.xml',
+		'gdalWmsPath' => BitMapper::gdalWmsDir().$pResolvedMapsetKey.'_gdalwms.xml',
 		'resolvedKey' => $pResolvedMapsetKey,
 		'map'         => null,
 	];

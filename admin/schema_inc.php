@@ -16,8 +16,8 @@ $gBitInstaller->registerUserPermissions( MAPPER_PKG_NAME, array(
 ) );
 
 // ### Register the Map content type so getLibertyObject() can resolve it - registerContentType()
-// itself is also called from Map's own constructor (matches StockAssembly/FisheyeImage - see
-// mapper/CLAUDE.md), this call is what makes the content type visible to the admin installer.
+// itself is also called from Map's own constructor (matches StockAssembly/FisheyeImage),
+// this call is what makes the content type visible to the admin installer.
 $gBitInstaller->registerContentObjects( MAPPER_PKG_NAME, [
 	'Map' => MAPPER_PKG_CLASS_PATH.'Map.php',
 ] );
@@ -28,7 +28,7 @@ $gBitInstaller->registerContentObjects( MAPPER_PKG_NAME, [
 // old mapsets_inc.php/mapper_mapsets.php registry's parallel layerList/layerAlias/layerVisible/
 // layerIsQueryable/layerLink arrays - one xref row per actual mapfile LAYER block, xkey/xkey_ext
 // hold name/alias, the remaining 3 flags pack into `data` as JSON, xorder preserves layer order
-// (same mechanism as stock's BOM `quantity` group - see liberty/CLAUDE.md's xorder note).
+// (same mechanism as stock's BOM `quantity` group).
 $X = BIT_DB_PREFIX;
 $xrefTypes = [];
 $xrefItems = [];

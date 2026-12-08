@@ -45,8 +45,9 @@ class BitMapper extends LibertyMime
 		$get = fn( $pKey ) => is_string( $pParamHash[$pKey] ?? null ) ? trim( $pParamHash[$pKey] ) : '';
 		$posted = [
 			'font'      => $get( 'font' ),
-			'maps_dir'  => rtrim( $get( 'maps_dir' ), '/' ),
+			'maps_dir'  => self::cleanFolder( $get( 'maps_dir' ) ),
 			'autotrack' => !empty( $pParamHash['autotrack'] ) ? 'on' : '',
+			'mapper_gdalwms_dir' => self::cleanFolder( $get( 'mapper_gdalwms_dir' ) ),
 		];
 		foreach( $posted as $key => $value ) {
 			$keep = ( $value !== '' && $value != $defaults[$key] ) ? $value : '';
@@ -56,13 +57,51 @@ class BitMapper extends LibertyMime
 	}
 
 
+	/**
+	 * Folder settings name a folder inside the site's storage, never a filesystem path: the same stored
+	 * value then works wherever the database is copied, and each machine points a link at its own disk.
+	 */
+	public static function cleanFolder( string $pFolder ): string {
+		$folder = trim( trim( $pFolder ), '/' );
+		return array_intersect( explode( '/', $folder ), [ '.', '..' ] ) ? '' : $folder;
+	}
+
+	/** The maps folder as a filesystem path, '' when the site has none set. */
+	public static function mapsDir(): string {
+		global $gBitSystem;
+		$folder = self::cleanFolder( (string)$gBitSystem->getConfig( 'maps_dir', '' ) );
+		return $folder !== '' ? STORAGE_PKG_PATH.$folder : '';
+	}
+
+	/** Folder holding the *_gdalwms.xml tile connectors, with a trailing slash. */
+	public static function gdalWmsDir(): string {
+		global $gBitSystem;
+		return STORAGE_PKG_PATH.( self::cleanFolder( (string)$gBitSystem->getConfig( 'mapper_gdalwms_dir', '' ) ) ?: 'mapper/_connectors' ).'/';
+	}
+
+	/**
+	 * Where one map's on-demand tiles are cached: in the map's own folder, reached through its
+	 * storage/mapper link or the maps folder. A map with neither is cached under storage/mapper/_tiles,
+	 * so that no new folders appear among the maps.
+	 */
+	public static function tileCacheDir( string $pFolder, string $pName ): string {
+		if( $pFolder !== '' && is_dir( STORAGE_PKG_PATH.'mapper/'.$pFolder ) ) {
+			return STORAGE_PKG_PATH.'mapper/'.$pFolder.'/tiles';
+		}
+		$name = $pFolder !== '' ? $pFolder : $pName;
+		$maps = self::mapsDir();
+		return $maps !== '' && is_dir( $maps.'/'.$name ) ? $maps.'/'.$name.'/tiles' : STORAGE_PKG_PATH.'mapper/_tiles/'.$name;
+	}
+
 	function getDefaultSettings() {
 		return( array(	"font" => "LuxiSerif.afm",
 						"autotrack" => 'off',
-						// folder of per-map subfolders (<name>/<name>.map) that load_map.php scans.
+						// folder inside storage of per-map subfolders (<name>/<name>.map) that load_map.php scans.
 						// Empty means the page is off until a site sets its own - a wider default
 						// would expose whatever the host happens to have mounted.
-						"maps_dir" => ''
+						"maps_dir" => '',
+						// folder inside storage of the *_gdalwms.xml tile connectors; empty = mapper/_connectors
+						"mapper_gdalwms_dir" => ''
 			) );
 	}
 }

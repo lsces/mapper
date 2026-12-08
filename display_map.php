@@ -26,7 +26,7 @@ $gBitSystem->setBrowserTitle( 'Display Mapsever map');
 // whitelist the raw params, then resolve+validate below - html/script.php trusts whatever
 // 'mapset'/'content_id' Smarty variable this assigns, so it must never be passed through
 // unvalidated (a stale/renamed key here used to reach scriptURL raw, which broke the whole
-// frame choreography rather than falling back - see mapper/CLAUDE.md).
+// frame choreography rather than falling back).
 $contentId = !empty( $_GET['content_id'] ) && ctype_digit( (string)$_GET['content_id'] ) ? (int)$_GET['content_id'] : null;
 $rawMapset = ( !empty( $_GET['mapset'] ) && preg_match( '/^[A-Za-z0-9_-]+$/', $_GET['mapset'] ) ) ? $_GET['mapset'] : '';
 
@@ -46,7 +46,7 @@ if( $resolved === null ) {
 
 if( $map ) {
 	// Real Map object (explicit content_id, or a slug match) - protector-aware (per-item role
-	// gating actually enforced via Map::load(), see protector/CLAUDE.md), no registry-style
+	// gating actually enforced via Map::load()), no registry-style
 	// anonymous soft-fallback (that's specific to the registry's shared 'test' demo below,
 	// not a per-object concept here).
 	$map->verifyViewPermission();

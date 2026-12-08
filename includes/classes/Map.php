@@ -17,7 +17,7 @@ define( 'MAPPER_CONTENT_TYPE_GUID', 'mapper' );
 * content_id is the sole identity (unlike FisheyeImage/StockAssembly's own image_id/assembly_id -
 * those need an owned table for typed fields like width/height; Map's equivalent "extra fields"
 * (EXTENT, SHAPEPATH, EXCL, per-layer LAYER rows) go through the generic Xref system
-* instead - see admin/schema_inc.php and mapper/CLAUDE.md).
+* instead - see admin/schema_inc.php).
 *
 * @package mapper
 */
@@ -93,9 +93,9 @@ class Map extends LibertyMime
 
 	/**
 	 * Lowercase, alnum+underscore slug derived from a title - used for pretty mapset= URLs
-	 * (/mapper/map/<name>, see webstack's nginx/conf.d/bitweaver_rewrites.conf). Computed on
+	 * (/mapper/map/<name>, a web server rewrite). Computed on
 	 * the fly from title rather than stored as its own field - simplest option while this is
-	 * still actively under development (see mapper/CLAUDE.md); worth revisiting only if link
+	 * still actively under development; worth revisiting only if link
 	 * stability across later title edits becomes a real concern.
 	 */
 	public static function slugify( string $pTitle ): string {
@@ -106,7 +106,7 @@ class Map extends LibertyMime
 
 	/**
 	 * Resolve a slug back to a content_id - a small linear scan over every Map's title, fine
-	 * at this project's real scale (dozens of mapsets, not thousands - see mapper/CLAUDE.md).
+	 * at this project's real scale (dozens of mapsets, not thousands).
 	 * No explicit collision handling against the old registry's own keys needed: this is only
 	 * ever tried before the registry fallback (see resolve_mapset_inc.php), so a real Map
 	 * object naturally supersedes a stale array entry sharing the same name - exactly the
@@ -175,7 +175,7 @@ class Map extends LibertyMime
 	 * pattern), simplified since Map has no own table to join. Wiring getServicesSql( ...,
 	 * 'content_load_sql_function', ..., $this ) in here is what makes per-map role protection
 	 * (via the protector package) actually enforced rather than just stored and silently
-	 * ignored - see protector/CLAUDE.md's "Permission check was unreachable" writeup; the base
+	 * ignored; the base
 	 * LibertyContent::load()/LibertyMime::load() never call this hook themselves, only a
 	 * subclass's own load() override does.
 	 */
@@ -313,7 +313,7 @@ class Map extends LibertyMime
 	 * through this edit page), which is routine for a real Map's mapfile since MapServer paths/
 	 * layers/styling are hand-tuned far more often than they're re-uploaded wholesale. Without
 	 * this, the database silently drifts from the file: layers added by hand never appear in the
-	 * xref-driven layer toggle list (see mapper/CLAUDE.md, found live 2026-08-09 building the
+	 * xref-driven layer toggle list (found live 2026-08-09 building the
 	 * deleted-content mapset). Shares parseMapFile()/storeParsedMapFileDetails() with store()'s
 	 * own upload path, so it has the exact same "layers wholly replaced, queryable flags reset"
 	 * behaviour as a normal re-upload - not a new limitation, just reachable without a file input.
@@ -378,7 +378,7 @@ class Map extends LibertyMime
 				// Not real MapServer syntax - an optional, namespaced convention this parser
 				// specifically recognises so EXCL can travel with the file itself rather than
 				// depending on a per-upload form checkbox (which can't sensibly apply one
-				// value across a whole batch-archive import - see mapper/CLAUDE.md).
+				// value across a whole batch-archive import).
 				if( $excl === null && preg_match( '/^#\s*MAPPER:\s*EXCL\s*=\s*(true|false|1|0)\s*$/i', $trim, $m ) ) {
 					$excl = in_array( strtolower( $m[1] ), [ 'true', '1' ], true );
 				}
@@ -874,7 +874,7 @@ class Map extends LibertyMime
 		if( is_link( $link ) || file_exists( $link ) ) {
 			return true;
 		}
-		$base = rtrim( (string)( ( new BitMapper() )->mSettings['maps_dir'] ?? '' ), '/' );
+		$base = BitMapper::mapsDir();
 		if( $base === '' || !is_dir( $base.'/'.$pFolder ) || !is_dir( dirname( $link ) ) || !is_writable( dirname( $link ) ) ) {
 			return false;
 		}
@@ -898,7 +898,7 @@ class Map extends LibertyMime
 
 	/**
 	 * A mapfile's SHAPEPATH (or the SHPPATH record taken from it) as it should read on THIS site:
-	 * a path under any other site's storage/ - e.g. /srv/website/lsces/storage/mapper/<name>, as
+	 * a path under any other site's storage/ - e.g. /srv/website/<other-site>/storage/mapper/<name>, as
 	 * authored in a shared mapfile - moves onto the current site's own storage tree. If the
 	 * resulting directory is missing but a directory differing only in letter case is there
 	 * (OS_Open_Zoomstack_2026 against os_open_zoomstack_2026), that one is used instead, since the
@@ -937,11 +937,8 @@ class Map extends LibertyMime
 	 * "/srv/website/<domain>/mapper/..." one (any domain, including the current one) and
 	 * rewrites both to the CURRENT server's MAPPER_PKG_PATH. The absolute case matters because
 	 * a real Map's stored file bakes in whichever server did the uploading - fine until that
-	 * same DB+storage state gets synced to a different server (desktop's bitweaver5 split vs a
-	 * real server's own lsces docroot - found live via firebird-restore pulling srv10-baked
-	 * paths onto desktop, breaking content_id=7390's TEMPLATE resolution: "/srv/website/lsces/
-	 * mapper/html/form.html doesn't look like a MapServer template" - the file's fine, desktop
-	 * just isn't lsces here). See resolve_mapset_inc.php's call site. */
+	 * same DB+storage state gets copied to a server or site with a different docroot, where
+	 * MapServer then reports e.g. a TEMPLATE that "doesn't look like a MapServer template". See resolve_mapset_inc.php's call site. */
 	public function fixRelativePaths( string $pFilePath, ?string $pFolder = null ): void {
 		$content = file_get_contents( $pFilePath );
 		if( $content === false ) {
@@ -973,11 +970,9 @@ class Map extends LibertyMime
 		);
 		// SHAPEPATH references the site's own storage/mapper/ tree (the Maps archive symlink
 		// scheme), not the mapper package itself - same cross-site-copy problem as the directives
-		// above (a private per-site .map file, like iom_years' lsces-authored original, bakes in
+		// above (a mapfile written for one site bakes in
 		// whichever domain it was written for) but anchored at STORAGE_PKG_PATH instead of
-		// MAPPER_PKG_PATH. Confirmed live: iom_years.map's SHAPEPATH still said /srv/website/
-		// lsces/storage/... after being registered on rdmcloud, even though every mapper/-relative
-		// directive above had already self-healed correctly. Absolute-cross-site form only -
+		// MAPPER_PKG_PATH. Absolute-cross-site form only -
 		// SHAPEPATH's correct value genuinely varies per mapset, unlike IMAGEPATH below, so a
 		// relative value here (test_rlp.map's own SHAPEPATH is ".", meaning "next to the mapfile
 		// itself") is left alone rather than guessed at.
@@ -1015,8 +1010,8 @@ class Map extends LibertyMime
 		}
 
 		// CONNECTION (OGR/GeoPackage data sources) has the same cross-site problem: an absolute
-		// path under another site's storage/ tree - a mapfile authored on lsces says
-		// /srv/website/lsces/storage/mapper/osm_iom/iom_osm.gpkg - is read from the current site's
+		// path under another site's storage/ tree - e.g.
+		// /srv/website/<other-site>/storage/mapper/<name>/data.gpkg - is read from the current site's
 		// own tree instead. Absolute cross-site form only: a bare or relative CONNECTION
 		// ("iom_osm_2012.gpkg") is resolved by MapServer against SHAPEPATH and is left alone.
 		$fixed = preg_replace_callback(

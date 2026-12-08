@@ -20,7 +20,7 @@ $refreshResult = null;
 if( !empty( $_REQUEST['refresh_map'] ) && ctype_digit( (string)$_REQUEST['refresh_map'] ) && $gBitSystem->isPackageActive( 'mapper' ) ) {
 	$refreshMap = new Map( (int)$_REQUEST['refresh_map'] );
 	if( $refreshMap->load() ) {
-		$refreshOk = $refreshMap->refreshFromFolder( $mapper->mSettings['maps_dir'] );
+		$refreshOk = $refreshMap->refreshFromFolder( BitMapper::mapsDir() );
 		$refreshResult = [ 'title' => $refreshMap->getTitle(), 'ok' => $refreshOk, 'errors' => $refreshMap->mErrors ];
 	}
 }
@@ -31,12 +31,12 @@ $gBitSmarty->assign( 'refreshResult', $refreshResult );
 $refreshAllResult = null;
 if( !empty( $_REQUEST['refresh_all'] ) && $gBitSystem->isPackageActive( 'mapper' ) ) {
 	$refreshAllResult = [ 'done' => [], 'failed' => [] ];
-	foreach( Map::archiveOverview( $mapper->mSettings['maps_dir'] ) as $row ) {
+	foreach( Map::archiveOverview( BitMapper::mapsDir() ) as $row ) {
 		if( !$row['content_id'] || !$row['folder_file'] ) {
 			continue;
 		}
 		$each = new Map( $row['content_id'] );
-		if( $each->load() && $each->refreshFromFolder( $mapper->mSettings['maps_dir'] ) ) {
+		if( $each->load() && $each->refreshFromFolder( BitMapper::mapsDir() ) ) {
 			$refreshAllResult['done'][] = $row['title'];
 		} else {
 			$refreshAllResult['failed'][] = $row['title'];
@@ -47,5 +47,5 @@ $gBitSmarty->assign( 'refreshAllResult', $refreshAllResult );
 
 // The "Mapper Archive" tab: every map this site knows about - the maps folder's .map files merged
 // with the Map records already loaded (read after any save above, so a changed folder shows at once).
-$gBitSmarty->assign( 'archiveRows', $gBitSystem->isPackageActive( 'mapper' ) ? Map::archiveOverview( $mapper->mSettings['maps_dir'] ) : [] );
+$gBitSmarty->assign( 'archiveRows', $gBitSystem->isPackageActive( 'mapper' ) ? Map::archiveOverview( BitMapper::mapsDir() ) : [] );
 ?>

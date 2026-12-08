@@ -5,8 +5,8 @@
  */
 namespace Bitweaver\Mapper;
 
-// test_rlp.map is mapper's own bundled portable demo mapfile (see mapper/CLAUDE.md's
-// "test_rlp.map / OS250.map" entry) - already used as the anonymous-accessible 'test' fallback
+// test_rlp.map is mapper's own bundled portable demo mapfile -
+// already used as the anonymous-accessible 'test' fallback
 // mapset, but purely a filesystem/registry construct with no real Map content object of its own.
 // This creates that missing object, the same way upload_map.php's mapper_process_archive() turns
 // any uploaded .map file into one - Map::store() parses the file itself for title/extent/layers,

@@ -8,7 +8,7 @@
  *
  * display_map2 - Leaflet-based replacement for display_map, dropped straight into the normal
  * Bitweaver page shell (header/footer intact) instead of the classic MapServer CGI/frameset
- * choreography (see mapper/CLAUDE.md). Resolution itself (registry key or real Map content_id)
+ * choreography. Resolution itself (registry key or real Map content_id)
  * lives in includes/resolve_mapset_inc.php, shared with display_map.php/html/script.php - see
  * that file's own doc comment for why both paths still coexist. Builds one Leaflet layer per
  * underlying source:
@@ -55,7 +55,7 @@ if( $resolved === null ) {
 if( $map ) {
 	// Protector-aware (per-item role gating), not the blanket package-level check the registry
 	// path still needs - Map::load() wires in the same 'content_load_sql_function' hook
-	// verified live for view.php/edit.php, see protector/CLAUDE.md.
+	// verified live for view.php/edit.php.
 	$map->verifyViewPermission();
 } else {
 	$gBitSystem->verifyPermission( 'p_mapper_view' );
@@ -66,11 +66,9 @@ $gBitSystem->setBrowserTitle( 'Map - '.$mapset['title'] );
 $layersConfig = [];
 if( $gdalWmsPath && is_readable( $gdalWmsPath ) && preg_match( '#<ServerUrl>(.*?)</ServerUrl>#', file_get_contents( $gdalWmsPath ), $matches ) ) {
 	// Host-relative, not the XML's own absolute ServerUrl - that stays absolute for GDAL's
-	// server-side fetch (display_map.php's old path, needs a real curl-able URL), but the
-	// browser should fetch from whichever server actually served this page, matching
-	// /cgi-bin/mapserv's existing same-origin behaviour. tiles.rdm1.uk always public-resolves
-	// to srv10 regardless of origin server, which silently hid srv9's own fuller local tile
-	// archive (srv9 also serving its own /tiles/ location - see webstack's snippets/tiles.conf).
+	// server-side fetch (display_map.php's path, which needs a real curl-able URL), but the
+	// browser should fetch tiles from whichever server served this page, matching
+	// /cgi-bin/mapserv's same-origin behaviour.
 	$tileUrlPath = parse_url( $matches[1], PHP_URL_PATH );
 	$layersConfig[] = [
 		'type'      => 'xyz',
@@ -81,8 +79,8 @@ if( $gdalWmsPath && is_readable( $gdalWmsPath ) && preg_match( '#<ServerUrl>(.*?
 	];
 } else {
 	// Classic MapServer mapset - one on-demand-cached tile layer per registry layerList entry.
-	// URL is the real /tiles/mapsrv/<mapset>/<layer>/{z}/{x}/{y}.png path (see webstack's
-	// nginx/snippets/tiles.conf), not a direct render_tile.php link - nginx routes every request
+	// URL is the real /tiles/mapsrv/<mapset>/<layer>/{z}/{x}/{y}.png path (a web server
+	// rewrite), not a direct render_tile.php link - nginx routes every request
 	// for that path to render_tile.php (hit or miss; it applies the view check and serves a cached
 	// tile with readfile(), see that file's own doc comment). Mapset URL segment is the real
 	// Map's own slug (never the internal 'content_<id>' resolvedKey form) so render_tile.php's
