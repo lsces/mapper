@@ -47,7 +47,6 @@ class BitMapper extends LibertyMime
 			'font'      => $get( 'font' ),
 			'maps_dir'  => self::cleanFolder( $get( 'maps_dir' ) ),
 			'autotrack' => !empty( $pParamHash['autotrack'] ) ? 'on' : '',
-			'mapper_gdalwms_dir' => self::cleanFolder( $get( 'mapper_gdalwms_dir' ) ),
 		];
 		foreach( $posted as $key => $value ) {
 			$keep = ( $value !== '' && $value != $defaults[$key] ) ? $value : '';
@@ -73,10 +72,22 @@ class BitMapper extends LibertyMime
 		return $folder !== '' ? STORAGE_PKG_PATH.$folder : '';
 	}
 
-	/** Folder holding the *_gdalwms.xml tile connectors, with a trailing slash. */
-	public static function gdalWmsDir(): string {
-		global $gBitSystem;
-		return STORAGE_PKG_PATH.( self::cleanFolder( (string)$gBitSystem->getConfig( 'mapper_gdalwms_dir', '' ) ) ?: 'mapper/_connectors' ).'/';
+	/**
+	 * A file that sits in a map's own folder, such as the *_gdalwms.xml tile connector its mapfile names
+	 * in DATA: reached through the storage/mapper/<folder> link, else the maps folder. Null when the
+	 * folder or the file is not there. $pFile is a plain file name, never a path.
+	 */
+	public static function folderFile( string $pFolder, string $pFile ): ?string {
+		if( !preg_match( '/^[A-Za-z0-9._-]+$/', $pFolder ) || !preg_match( '/^[A-Za-z0-9._-]+$/', $pFile ) ) {
+			return null;
+		}
+		$maps = self::mapsDir();
+		foreach( [ STORAGE_PKG_PATH.'mapper/'.$pFolder, $maps !== '' ? $maps.'/'.$pFolder : '' ] as $dir ) {
+			if( $dir !== '' && is_file( $dir.'/'.$pFile ) ) {
+				return $dir.'/'.$pFile;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -99,9 +110,7 @@ class BitMapper extends LibertyMime
 						// folder inside storage of per-map subfolders (<name>/<name>.map) that load_map.php scans.
 						// Empty means the page is off until a site sets its own - a wider default
 						// would expose whatever the host happens to have mounted.
-						"maps_dir" => '',
-						// folder inside storage of the *_gdalwms.xml tile connectors; empty = mapper/_connectors
-						"mapper_gdalwms_dir" => ''
+						"maps_dir" => ''
 			) );
 	}
 }

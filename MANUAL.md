@@ -180,9 +180,10 @@ between `display_map.php` and `html/script.php`).
 Maps loaded before the rule have absolute paths. They keep working: another site's `storage/` path
 is rewritten onto the current site's, with the case correction noted above.
 
-**Deliberate exceptions**, shown in the archive tab as `OK (tile connector)` / `OK (multi-edition)` rather than "to fix" (`Map::folderException()`): tile maps read their GDAL
-connector from a shared `data` directory (absolute `SHAPEPATH`), and multi-edition maps
-read their editions from sibling folders.
+**One deliberate exception**, shown in the archive tab as `OK (multi-edition)` rather than "to fix" (`Map::folderException()`): multi-edition maps
+read their editions from sibling folders. A tile map is not an exception: its GDAL tile connector (`<name>_gdalwms.xml`,
+named in the layer's `DATA`) sits in the map's own folder beside the mapfile, with `SHAPEPATH "."`, and the archive tab
+reports `tile connector ... is missing from the folder` when it is not there.
 
 **The Mapper Archive tab** (Mapper admin page) lists every map — the maps folder's files merged with
 the loaded records — one line each: status (loaded / not loaded / not in folder), whether the record
@@ -294,7 +295,8 @@ the same folder share one cache.
 
 **Folder settings** name folders inside the site's `storage/`, never filesystem paths, because settings
 travel with the database. Each machine makes the link to its own disk: `storage/mapper/_archive` (the
-*Maps folder* setting) to the maps, and `storage/mapper/_connectors` to the tile connector files. A map
+*Maps folder* setting) to the maps; there is nothing else to link, because a tile map's connector file travels
+in its own map folder. A map
 with no folder to cache in uses `storage/mapper/_tiles/`.
 
 ### `/tiles/mapsrv/<mapset>/<layer>/{z}/{x}/{y}.png` — on-demand cache for classic mapsets
@@ -352,8 +354,8 @@ enough to matter; not pre-built speculatively.
 
 For mapsets backed by a pre-generated `renderd`/`mod_tile`-style tile cache — detected in
 `display_map2.php` by the presence of a `*_gdalwms.xml`
-sidecar file (the same GDAL WMS/TMS connector the classic mapfile's own `DATA` directive already
-points at). Served by a shared, domain-independent `tile.php` belonging to the web server setup rather than this package (no kernel
+sidecar file in the map's own folder (the same GDAL WMS/TMS connector the classic mapfile's own `DATA` directive
+already points at). Served by a shared, domain-independent `tile.php` belonging to the web server setup rather than this package (no kernel
 bootstrap — genuinely stateless, reads straight from renderd's own metatile files under
 `Maps/<style>/tiles/` on disk). `display_map2.php` strips the sidecar's `<ServerUrl>` down to its
 path component (`parse_url(..., PHP_URL_PATH)`) so the browser fetches same-origin rather than a

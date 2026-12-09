@@ -37,14 +37,6 @@
 				</div>
 
 				<div class="form-group">
-					{formlabel label="Tile connector folder" for="mapper_gdalwms_dir"}
-					{forminput}
-						<input type="text" name="mapper_gdalwms_dir" id="mapper_gdalwms_dir" size="50" value="{$mapperSettings.mapper_gdalwms_dir|escape}" />
-						{formhelp note="Folder inside this site's storage holding the *_gdalwms.xml files of maps drawn from a tile server. Blank uses mapper/_connectors."}
-					{/forminput}
-				</div>
-
-				<div class="form-group">
 					{formlabel label="Automatic XY Tracker" for="autotrack"}
 					{forminput}
 						<input type="checkbox" {if $mapperSettings.autotrack eq 'on'}checked="checked"{/if} name="autotrack" id="autotrack" />

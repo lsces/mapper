@@ -129,10 +129,11 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 			$layerIsQueryable[] = !empty( $decoded['queryable'] );
 			$layerLink[] = $decoded['link'] ?? 0;
 			// XYZ/GDAL-WMS-backed layers reference their tile connector directly in the
-			// mapfile's own DATA directive - every XYZ mapset in this project has exactly
-			// one layer, so the first (only) match settles it for the whole mapset.
+			// mapfile's own DATA directive, and the connector sits in the map's own folder
+			// beside the mapfile (SHAPEPATH "."). Every XYZ mapset has exactly one layer, so
+			// the first (only) match settles it for the whole mapset.
 			if( $gdalWmsPath === null && !empty( $decoded['data'] ) && preg_match( '/_gdalwms\.xml$/i', $decoded['data'] ) ) {
-				$gdalWmsPath = BitMapper::gdalWmsDir().$decoded['data'];
+				$gdalWmsPath = BitMapper::folderFile( $map->recordedFolder(), $decoded['data'] );
 			}
 		}
 
@@ -165,7 +166,7 @@ function mapper_resolve_mapset( ?int $pContentId, string $pResolvedMapsetKey ): 
 	return [
 		'mapset'      => $mapset,
 		'mapCgiPath'  => MAPPER_PKG_PATH.'map/'.$mapset['file'],
-		'gdalWmsPath' => BitMapper::gdalWmsDir().$pResolvedMapsetKey.'_gdalwms.xml',
+		'gdalWmsPath' => MAPPER_PKG_PATH.'map/'.$pResolvedMapsetKey.'_gdalwms.xml',
 		'resolvedKey' => $pResolvedMapsetKey,
 		'map'         => null,
 	];

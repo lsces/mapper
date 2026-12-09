@@ -515,18 +515,14 @@ class Map extends LibertyMime
 	}
 
 	/**
-	 * The two accepted exceptions to "SHAPEPATH is relative to the folder", or null: a *tile connector*
-	 * map (every layer's DATA is a GDAL tile connector, which lives in a shared per-machine directory
-	 * because its tile URL differs by machine) and a *multi-edition* map (reads its editions from
-	 * sibling folders under the site's storage/mapper root). Shown as a note in the archive tab, not as
-	 * something to fix.
+	 * The one accepted exception to "SHAPEPATH is relative to the folder", or null: a *multi-edition* map
+	 * (reads its editions from sibling folders under the site's storage/mapper root). Shown as a note in
+	 * the archive tab, not as something to fix. A tile map is not an exception: its GDAL connector
+	 * (*_gdalwms.xml, named in DATA) sits in the map's own folder like any other data file.
 	 */
 	public static function folderException( array $pInfo ): ?string {
 		$data = array_filter( $pInfo['layerData'] ?? [] );
 		$shape = (string)( $pInfo['shapePath'] ?? '' );
-		if( $data && count( array_filter( $data, fn( $d ) => preg_match( '/_gdalwms\.xml$/i', (string)$d ) ) ) === count( $data ) ) {
-			return 'tile connector';
-		}
 		if( preg_match( '#^/srv/website/[^/]+/storage/mapper/?$#', $shape ) && array_filter( $data, fn( $d ) => str_contains( (string)$d, '/' ) ) ) {
 			return 'multi-edition';
 		}
@@ -556,6 +552,11 @@ class Map extends LibertyMime
 			$issues[] = 'SHAPEPATH is a site path';
 		} elseif( $shape !== null && str_starts_with( $shape, '/' ) ) {
 			$issues[] = 'SHAPEPATH is outside the folder';
+		}
+		foreach( array_filter( $pInfo['layerData'] ?? [] ) as $data ) {
+			if( preg_match( '/^[A-Za-z0-9._-]+_gdalwms\.xml$/i', (string)$data ) && !is_file( $pFolderDir.'/'.$data ) ) {
+				$issues[] = 'tile connector '.$data.' is missing from the folder';
+			}
 		}
 		$base = ( $shape === null || str_starts_with( $shape, '/' ) ) ? null : ( $shape === '.' ? $pFolderDir : $pFolderDir.'/'.$shape );
 		foreach( $pInfo['connections'] ?? [] as $connection ) {

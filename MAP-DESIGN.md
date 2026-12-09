@@ -32,9 +32,9 @@ Package assets keep `../` paths (`SYMBOLSET`, `FONTSET`, layer `TEMPLATE`/`HEADE
 another site's `storage/` or to `/home/...` — the loader rewrites what it can, but a path it
 cannot recognise breaks on the next machine.
 
-**Accepted exceptions** (shown as `OK (...)` in the Folder rule column): tile maps whose GDAL
-connector lives in a shared `data` directory (absolute `SHAPEPATH`), and multi-edition maps
-(`over_gb`, `omlras_gb`) that read editions from sibling folders.
+**Accepted exception** (shown as `OK (...)` in the Folder rule column): multi-edition maps
+(`over_gb`, `omlras_gb`) that read editions from sibling folders. Tile maps follow the rule: the GDAL
+connector sits in the map's own folder, with `SHAPEPATH "."`.
 
 ## 3. Reference image
 
