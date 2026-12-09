@@ -367,6 +367,16 @@ regardless of which server actually served the page — the XML's own `<ServerUr
 since GDAL's server-side WMS fetch (the classic `display_map.php` path) genuinely needs a real,
 curl-able URL.
 
+**Who can fetch these tiles.** This route does no permission check and has no zoom limit: it is stateless, and a
+tile that exists on disk is served to anyone who asks for its URL. (The classic on-demand route above is different — it
+checks the map's view permission on every request.) The viewers themselves are not the exposure; direct reads of the URL
+are. Two things limit what is reachable, and either is enough on its own: *what is in the cache* (a machine that holds
+only the coarser zoom levels returns 404 for the rest) and *who can reach the host* (an allowlist or login in front of
+it). If finer zoom levels ever need restricting to registered users while the full cache is present, the check belongs
+on the site-vhost `/tiles/` route (an `auth_request` for the finer levels, as the attachments route already does), not
+in the viewer, and MapServer's own server-side fetch through the connector's `<ServerUrl>` carries no browser session,
+so that fetch needs a path the check lets through. Not built.
+
 nginx include order matters for this one: the `/tiles/...` regex location must be defined
 *before* the generic `\.(js|css|png|...)$` static-asset catch-all in the same vhost, or the
 catch-all wins nginx's first-matching-regex race and 404s every tile request before `tile.php`
