@@ -32,7 +32,7 @@
 					{formlabel label="Maps folder" for="maps_dir"}
 					{forminput}
 						<input type="text" name="maps_dir" id="maps_dir" size="50" value="{$mapperSettings.maps_dir|escape}" />
-						{formhelp note="Folder inside this site's storage, usually a link such as mapper/_archive, holding one subfolder per map, each with its .map file. 'Load maps from folder' lists the ones not yet imported. Leave blank to switch that page off - set it per site, to only the maps that site should see."}
+						{formhelp note="The maps archive: a filesystem path that reads the same on every machine, or a folder inside this site's storage. It holds one subfolder per map, each with its .map file. 'Load maps from folder' lists the ones not yet imported; the maps this site shows are the ones loaded here, with their permissions. Leave blank to switch that page off."}
 					{/forminput}
 				</div>
 

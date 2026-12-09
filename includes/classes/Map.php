@@ -516,14 +516,14 @@ class Map extends LibertyMime
 
 	/**
 	 * The one accepted exception to "SHAPEPATH is relative to the folder", or null: a *multi-edition* map
-	 * (reads its editions from sibling folders under the site's storage/mapper root). Shown as a note in
+	 * (reads its editions from sibling folders: SHAPEPATH ".." is the maps folder). Shown as a note in
 	 * the archive tab, not as something to fix. A tile map is not an exception: its GDAL connector
 	 * (*_gdalwms.xml, named in DATA) sits in the map's own folder like any other data file.
 	 */
 	public static function folderException( array $pInfo ): ?string {
 		$data = array_filter( $pInfo['layerData'] ?? [] );
 		$shape = (string)( $pInfo['shapePath'] ?? '' );
-		if( preg_match( '#^/srv/website/[^/]+/storage/mapper/?$#', $shape ) && array_filter( $data, fn( $d ) => str_contains( (string)$d, '/' ) ) ) {
+		if( ( $shape === '..' || preg_match( '#^/srv/website/[^/]+/storage/mapper/?$#', $shape ) ) && array_filter( $data, fn( $d ) => str_contains( (string)$d, '/' ) ) ) {
 			return 'multi-edition';
 		}
 		return null;
@@ -720,12 +720,10 @@ class Map extends LibertyMime
 	 * stored file's mime type - pure DB work, no file access, safe to run after store(). */
 	private function storeParsedMapFileDetails( array $pParsed, array $pParamHash ): void {
 		// The folder under the maps folder this map was loaded from (load_map.php passes it). Recorded
-		// so the mapfile's folder-relative paths can be resolved later, and the storage/mapper/<folder>
-		// link they go through is created here instead of by hand on every machine and site.
+		// so the mapfile's folder-relative paths can be resolved later, through the maps folder.
 		$folder = ( isset( $pParamHash['folder'] ) && preg_match( '/^[A-Za-z0-9._-]+$/', (string)$pParamHash['folder'] ) ) ? (string)$pParamHash['folder'] : null;
 		if( $folder !== null ) {
 			$this->upsertSingleXref( 'general', 'FOLDER', $folder, true );
-			self::ensureStorageLink( $folder );
 		}
 		[ 'name' => $name, 'extent' => $extent, 'shapePath' => $shapePath, 'excl' => $excl, 'projection' => $projection, 'layers' => $layers ] = $pParsed;
 
@@ -847,44 +845,39 @@ class Map extends LibertyMime
 		}
 	}
 
-	/** The current site's own storage/mapper/<folder> - a link each machine points at its copy of the
-	 * maps folder's <folder>. Never a path under another site. */
+	/** Where a map's folder is: <maps folder>/<folder>. A map is read in place from the maps archive, so
+	 * there is nothing to link per map. '' when no maps folder is set or the folder name is not a plain name. */
 	public static function folderStoragePath( string $pFolder ): string {
-		return STORAGE_PKG_PATH.'mapper/'.$pFolder;
+		$maps = BitMapper::mapsDir();
+		return ( $maps !== '' && preg_match( '/^[A-Za-z0-9._-]+$/', $pFolder ) ) ? $maps.'/'.$pFolder : '';
 	}
 
-	/** A path written relative to a map's folder, joined onto that folder's storage path. "" and "."
-	 * mean the folder itself; a leading "./" is dropped. */
+	/** A path written relative to a map's folder, joined onto that folder. "" and "." mean the folder
+	 * itself; a leading "./" is dropped. A leading ".." climbs to the maps folder itself (a map that reads
+	 * its editions from sibling folders), and no further. */
 	public static function joinFolderPath( string $pFolderPath, string $pRelative ): string {
-		$relative = preg_replace( '#^(\./)+#', '', trim( $pRelative ) );
-		return ( $relative === '' || $relative === '.' ) ? $pFolderPath : $pFolderPath.'/'.$relative;
-	}
-
-	/**
-	 * Make sure this site has storage/mapper/<folder>, pointing at <maps folder>/<folder> - the link
-	 * every folder-relative path goes through. Created here when a map is loaded, so nobody has to
-	 * add it by hand on each machine and site (a missing one was the cause of several maps that loaded
-	 * but would not draw). An existing link or directory is left exactly as it is. False when it
-	 * cannot be made: no maps folder configured, no such folder in it, or storage/mapper not writable.
-	 */
-	public static function ensureStorageLink( string $pFolder ): bool {
-		if( !preg_match( '/^[A-Za-z0-9._-]+$/', $pFolder ) ) {
-			return false;
+		$base = $pFolderPath;
+		$rest = [];
+		$maps = BitMapper::mapsDir();
+		foreach( explode( '/', trim( $pRelative ) ) as $part ) {
+			if( $part === '' || $part === '.' ) {
+				continue;
+			}
+			if( $part === '..' && !$rest ) {
+				// up one level, never above the maps folder itself
+				if( $maps !== '' && strlen( dirname( $base ) ) >= strlen( $maps ) ) {
+					$base = dirname( $base );
+				}
+				continue;
+			}
+			$rest[] = $part;
 		}
-		$link = self::folderStoragePath( $pFolder );
-		if( is_link( $link ) || file_exists( $link ) ) {
-			return true;
-		}
-		$base = BitMapper::mapsDir();
-		if( $base === '' || !is_dir( $base.'/'.$pFolder ) || !is_dir( dirname( $link ) ) || !is_writable( dirname( $link ) ) ) {
-			return false;
-		}
-		return symlink( $base.'/'.$pFolder, $link );
+		return $rest ? $base.'/'.implode( '/', $rest ) : $base;
 	}
 
 	/**
 	 * The recorded SHAPEPATH (SHPPATH record) as it reads on this site, for the "does the data exist
-	 * here" check. A path relative to the map's folder is anchored at the folder's storage link; an
+	 * here" check. A path relative to the map's folder is anchored at the folder in the maps folder; an
 	 * absolute one goes through siteStoragePath() as before.
 	 */
 	public static function recordedShapePath( string $pRecorded, string $pFolder ): ?string {
@@ -894,7 +887,8 @@ class Map extends LibertyMime
 		// A folder-relative path with no folder recorded cannot be checked - null, not the bare
 		// relative string, which would be tested against whatever the working directory happens to
 		// be (mapper/ for one entry point, mapper/html/ for another).
-		return $pFolder !== '' ? self::joinFolderPath( self::folderStoragePath( $pFolder ), $pRecorded ) : null;
+		$folderPath = $pFolder !== '' ? self::folderStoragePath( $pFolder ) : '';
+		return $folderPath !== '' ? self::joinFolderPath( $folderPath, $pRecorded ) : null;
 	}
 
 	/**
@@ -908,7 +902,15 @@ class Map extends LibertyMime
 	 * here" check) so the two cannot disagree again.
 	 */
 	public static function siteStoragePath( string $pPath ): string {
-		$path = preg_replace( '#^/srv/website/[^/]+/storage/#', STORAGE_PKG_PATH, $pPath );
+		// The old scheme reached every map through a link under storage/mapper/ (or storage/mapper/_archive/).
+		// A path there - the folder of a map, or the root a multi-edition map reads its sibling folders
+		// from - is a path into the maps folder.
+		$maps = BitMapper::mapsDir();
+		if( $maps !== '' && preg_match( '#^/srv/website/[^/]+/storage/mapper(?:/_archive)?(/.*)?$#', $pPath, $m ) ) {
+			$path = $maps.( $m[1] ?? '' );
+		} else {
+			$path = preg_replace( '#^/srv/website/[^/]+/storage/#', STORAGE_PKG_PATH, $pPath );
+		}
 		if( !is_dir( $path ) ) {
 			$parent = dirname( $path );
 			if( is_dir( $parent ) ) {
@@ -969,31 +971,31 @@ class Map extends LibertyMime
 			},
 			$fixed ?? $content
 		);
-		// SHAPEPATH references the site's own storage/mapper/ tree (the Maps archive symlink
-		// scheme), not the mapper package itself - same cross-site-copy problem as the directives
+		// SHAPEPATH references a site's storage tree (the maps folder, in the old link scheme), not the
+		// mapper package itself - same cross-site-copy problem as the directives
 		// above (a mapfile written for one site bakes in
-		// whichever domain it was written for) but anchored at STORAGE_PKG_PATH instead of
-		// MAPPER_PKG_PATH. Absolute-cross-site form only -
+		// whichever domain it was written for) but anchored at this site's storage, or its maps folder,
+		// instead of MAPPER_PKG_PATH. Absolute-cross-site form only -
 		// SHAPEPATH's correct value genuinely varies per mapset, unlike IMAGEPATH below, so a
 		// relative value here (test_rlp.map's own SHAPEPATH is ".", meaning "next to the mapfile
 		// itself") is left alone rather than guessed at.
 		$fixed = preg_replace_callback(
-			'/^(\s*SHAPEPATH\s+")\/srv\/website\/[^\/"]+\/storage\/([^"]+)(")/mi',
+			'/^(\s*SHAPEPATH\s+")(\/srv\/website\/[^\/"]+\/storage\/[^"]+)(")/mi',
 			function( $m ) {
-				return $m[1].self::siteStoragePath( STORAGE_PKG_PATH.$m[2] ).$m[3];
+				return $m[1].self::siteStoragePath( $m[2] ).$m[3];
 			},
 			$fixed ?? $content
 		);
 
 		// Paths written relative to the map's own folder - the rule for a self-contained map:
-		// SHAPEPATH (".", "data/...") and the REFERENCE image ("tiles/reference.png"). They are
-		// resolved against this site's storage/mapper/<folder> link, which each machine points at its
-		// own copy of the maps folder - the one path that reads the same on every machine, so a stored
-		// copy that is synced elsewhere still works. Absolute paths and ../ package paths are not
+		// SHAPEPATH (".", "data/...", or ".." for a map that reads sibling folders) and the REFERENCE
+		// image ("tiles/reference.png"). They are resolved against the folder in the maps folder, which
+		// each machine's setting points at its own copy - the one path that reads the same on every
+		// machine, so a stored copy that is synced elsewhere still works. ../ package paths are not
 		// touched here (the passes around this one handle those), so an already-rewritten copy is left
 		// alone.
-		if( $pFolder !== '' ) {
-			$folderPath = self::folderStoragePath( $pFolder );
+		$folderPath = $pFolder !== '' ? self::folderStoragePath( $pFolder ) : '';
+		if( $folderPath !== '' ) {
 			$fixed = preg_replace_callback(
 				'/^(\s*SHAPEPATH\s+")(?!\/)([^"]*)(")/mi',
 				function( $m ) use ( $folderPath ) {
@@ -1009,6 +1011,16 @@ class Map extends LibertyMime
 				$fixed ?? $content
 			);
 		}
+		// A reference image baked in as an absolute path under a site's storage/mapper/ (a copy made when
+		// maps were reached through per-folder links) is a path into the maps folder: same rule as
+		// SHAPEPATH, through siteStoragePath().
+		$fixed = preg_replace_callback(
+			'/^(REFERENCE\b.*?^\s*IMAGE\s+")(\/srv\/website\/[^\/"]+\/storage\/[^"]+)(")/msi',
+			function( $m ) {
+				return $m[1].self::siteStoragePath( $m[2] ).$m[3];
+			},
+			$fixed ?? $content
+		);
 
 		// CONNECTION (OGR/GeoPackage data sources) has the same cross-site problem: an absolute
 		// path under another site's storage/ tree - e.g.
@@ -1016,9 +1028,9 @@ class Map extends LibertyMime
 		// own tree instead. Absolute cross-site form only: a bare or relative CONNECTION
 		// ("iom_osm_2012.gpkg") is resolved by MapServer against SHAPEPATH and is left alone.
 		$fixed = preg_replace_callback(
-			'/^(\s*CONNECTION\s+")\/srv\/website\/[^\/"]+\/storage\/([^"]+)(")/mi',
+			'/^(\s*CONNECTION\s+")(\/srv\/website\/[^\/"]+\/storage\/[^"]+)(")/mi',
 			function( $m ) {
-				return $m[1].STORAGE_PKG_PATH.$m[2].$m[3];
+				return $m[1].self::siteStoragePath( $m[2] ).$m[3];
 			},
 			$fixed ?? $content
 		);

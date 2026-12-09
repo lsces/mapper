@@ -131,7 +131,7 @@ ticked ones through the normal `Map::store()` path, at most 10 per submit. The l
 on every request, so it always shows what is still outstanding. Several folders can hold the same
 mapfile (the editions of a multi-edition map), so the list offers **one entry per title** (first folder wins) —
 without that, a single ticked batch loads the same map several times over. Each import records the
-map's folder (the `FOLDER` record) and makes sure the site has its `storage/mapper/<folder>` link —
+map's folder (the `FOLDER` record); the map is then read in place from the maps folder —
 see *Self-contained map folders*.
 
 ### Cross-server path self-heal (`Map::fixRelativePaths()`)
@@ -167,15 +167,16 @@ paths in the mapfile relative to the folder. How to author one, including the le
 is in `MAP-DESIGN.md`.
 
 **How it is resolved.** Loading a map from the folder — the load page, or *Refresh* — records the
-folder in the `FOLDER` record, makes sure the site has `storage/mapper/<folder>` (a link to
-`<maps folder>/<folder>`, created automatically from the *Maps folder* setting; an existing link or
-directory is left alone), and rewrites the stored copy's relative `SHAPEPATH` and reference image
-through that link. The link is the one path that reads the same on every machine and every site —
-each machine points it at its own copy of the maps folder — so a stored copy that is synced
-elsewhere still works. `SHPPATH` keeps the relative form, and the viewer's "does the data exist
-here" check anchors it at the same link (`Map::recordedShapePath()`). A relative path with no folder
-recorded is *unknown*, never tested against the process's working directory (which differs
-between `display_map.php` and `html/script.php`).
+folder in the `FOLDER` record and rewrites the stored copy's relative `SHAPEPATH` and reference image onto
+the folder's real place (`Map::folderStoragePath()`): the maps folder itself, `<maps folder>/<folder>`, which
+every machine reaches through the one Maps folder setting. A map needs no link of
+its own: the archive is read in place, like the media library's folders, and nothing is linked or copied into
+`storage/`. The stored copy is checked on every resolve, so a copy made under the older scheme (paths through
+`storage/mapper/<folder>` or `storage/mapper/_archive`) is repointed at the maps folder the next time it is used.
+A map that reads its editions from sibling folders writes `SHAPEPATH ".."`, the maps folder itself. `SHPPATH` keeps the relative form, and the
+viewer's "does the data exist here" check anchors it at the same place (`Map::recordedShapePath()`). A
+relative path with no folder recorded is *unknown*, never tested against the process's working directory
+(which differs between `display_map.php` and `html/script.php`).
 
 Maps loaded before the rule have absolute paths. They keep working: another site's `storage/` path
 is rewritten onto the current site's, with the case correction noted above.
@@ -293,10 +294,12 @@ Two independent tile mechanisms, both ultimately reached via `/tiles/...` nginx 
 both storing their cache in a `tiles/` folder inside the map's own folder, so sites whose links reach
 the same folder share one cache.
 
-**Folder settings** name folders inside the site's `storage/`, never filesystem paths, because settings
-travel with the database. Each machine makes the link to its own disk: `storage/mapper/_archive` (the
-*Maps folder* setting) to the maps; there is nothing else to link, because a tile map's connector file travels
-in its own map folder. A map
+**The Maps folder setting** is a filesystem path to the maps archive, written the way the media
+library's disk paths are: one value that reads the same on every machine, each machine deciding which disk
+it is (a mount, or a link to the local copy). It can instead be a folder inside the site's `storage/`, which
+also travels with the database, each machine linking that folder to its own disk. Nothing else needs linking:
+a tile map's connector file travels in its own map folder, and a map reaches its folder through the setting.
+A map
 with no folder to cache in uses `storage/mapper/_tiles/`.
 
 ### `/tiles/mapsrv/<mapset>/<layer>/{z}/{x}/{y}.png` — on-demand cache for classic mapsets
@@ -371,14 +374,14 @@ ever runs.
 
 ## Storage layout
 
-- **`storage/mapper/<folder>/`** — source raster/vector data (`SHAPEPATH`). Server-side only,
-  nginx should `deny all` it (mapserv reads it directly off disk, never over HTTP). A link to the
-  map's own folder in the shared maps folder, so the data is not duplicated per site. It must point
-  at the **root** of that folder (a link to a `data` subfolder, or to a shared data directory, breaks
-  the folder rule — see *Self-contained map folders*); new links are created when a map is loaded.
-  A `Maps/<name>/source/` folder can hold the original download the map was built from. A mapfile
-  that layers several editions as exclusive layers carries a copy in each edition's own folder,
-  since each edition is a map in its own right.
+- **The maps folder** (the *Maps folder* setting, outside `storage/`) — each map's source raster/vector
+  data (`SHAPEPATH`), tile connector and tile cache, in `<name>/`. Server-side only (mapserv reads it
+  directly off disk, never over HTTP), shared by every site on the machine, so the data is not duplicated
+  per site. A `<name>/source/` folder can hold the original download the map was built from. A mapfile that
+  layers several editions as exclusive layers carries a copy in each edition's own folder, since each
+  edition is a map in its own right.
+- **`storage/mapper/_tiles/`** — the on-demand tile cache of an uploaded map that has no folder in the maps
+  folder.
 - **`storage/maps/`** — MapServer's own generated CGI output (`IMAGEPATH`/`IMAGEURL`) for the
   classic frameset path. *Is* served by nginx. Each render is a uniquely-named, never-revisited
   file, so run a daily job that deletes anything more than a couple of days old.

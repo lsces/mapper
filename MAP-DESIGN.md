@@ -18,8 +18,8 @@ be copied to another machine or site and still work:
       tiles/reference.png   the overview thumbnail; for tile maps tiles/ is also the render cache
       source/               the original download, where there is one
 
-Name the folder in lower case; it is the key the tile cache and the `storage/mapper/<folder>` link
-are built on, so the same name has to work on every machine.
+Name the folder in lower case; it is the key the tile cache is built on, so the same name has to work
+on every machine.
 
 ## 2. Paths: relative to the folder
 
