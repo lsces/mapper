@@ -72,11 +72,11 @@ otherwise need an owned table go through generic `liberty_xref` rows instead:
 | `PROJECTION` | `general` | `XKEY` (short) + `XKEY_EXT` (full) | `init=epsg:27700` → `XKEY="epsg:27700"`, full original string in `XKEY_EXT(250)` — template `value` |
 | `LAYER` | `layers` | `XKEY`=name, `XKEY_EXT`=name (no real alias yet), `DATA`=JSON `{type,status,group,data,visible,queryable,link}` | One row per mapfile layer, `xorder` preserves mapfile order |
 
-`EXCL`/`OVERVIEWHEIGHT`/`PROJECTION` use the **generic `value` xref template**
-(`liberty/templates/view_xref_value_item.tpl` / `edit_xref_value_item.tpl`) — value lives
+`EXCL`/`OVERVIEWHEIGHT`/`PROJECTION`/`FOLDER` use the **generic `value` xref template**
+(`liberty/templates/xref/view_value_item.tpl` / `edit_value_fields.tpl`) — value lives
 directly in `XKEY` (VARCHAR(32) — short scalars only), `XKEY_EXT` (VARCHAR(250)) is a free-text
-"Notes" field, no blob involved. `EXTENT`/`SHPPATH` stay on the older `text` template
-(`view_xref_text_item.tpl`), value in the `DATA` blob, since both routinely exceed 32 chars.
+"Notes" field, no blob involved. `EXTENT`/`SHPPATH`/`LAYER` use the `text` template
+(`liberty/templates/xref/view_text_item.tpl` / `edit_text_fields.tpl`), value in the `DATA` blob, since they routinely exceed 32 chars.
 Writing one of the `XKEY`-based items goes through `Map::upsertSingleXref(..., $pUseXkey: true)`;
 the blob-based ones use the default `$pUseXkey: false`.
 
@@ -124,7 +124,7 @@ form wins, and "Reload from disk" fills a blank description but never overwrites
 one `Map` object per `.map` file found at the archive's top level, flat loop, no nesting.
 
 **Load maps from folder** (`load_map.php`, linked from the upload page) — scans the *Maps folder*
-admin setting (a folder inside the site's storage; no default - blank switches the page off, so set it per site to only the maps that
+admin setting (a filesystem path to the maps archive, or a folder inside the site's storage; no default - blank switches the page off, so set it per site to only the maps that
 site should see; one `<name>/<name>.map` per subfolder), lists every map not
 yet imported (a Map with the same slug counts as imported) with its `DESCRIPTION`, and imports the
 ticked ones through the normal `Map::store()` path, at most 10 per submit. The list is re-scanned
@@ -491,10 +491,9 @@ handed straight to MapServer.
 
 - Legacy registry mapsets have no per-object permission granularity (see Permissions above).
 - The on-demand tile cache has no size cap or cleanup job.
-- The generic xref `data`-blob JSON display has no dedicated template — `EXTENT`'s JSON and
-  `LAYER`'s per-layer metadata both render as raw escaped JSON text via the `text` template's
-  generic blob column. A `json` xref template (decode + render as a name/value list) would fix
-  this for any package, not just mapper's own items.
+- `EXTENT`'s JSON and `LAYER`'s per-layer metadata still use the `text` template, so they render as
+  raw escaped JSON text. Liberty now has `json-text` and `json-list` xref templates (decode and show as a
+  name/value list); switching these two items to one of them is not done.
 - No "create a mapset from scratch" flow (`create.php`) — every mapset still needs an
   actually-authored `.map` file uploaded. Building one would need the DB to additionally capture
   `PROJECTION` (done), per-layer `CLASS`/`STYLE` (colour/symbol — not captured), and per-layer
