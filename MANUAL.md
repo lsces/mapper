@@ -487,6 +487,14 @@ Site mapfiles and `/etc/mapserver.conf` are not part of this package. `mapserver
 `^/srv/website/[^/]+/(mapper/|storage/attachments/)`, so that a `Map` object's uploaded file can be
 handed straight to MapServer.
 
+## Track view (`display_track.php`)
+
+`display_track.php?xref_id=N` draws one GPS track stored by the `health` package as a `TRACK` xref row (health's MANUAL, "GPS tracks"), on a
+Leaflet map with the same tile layers as `display_map2.php`. Access is the row's own, not a mapper permission: the owning item's view
+permission, then the row's visibility for the viewer; a missing row and a hidden one both answer 404. Tiles come from the `mapper_track_tiles`
+setting (a host-relative XYZ URL, default `/tiles/osmcarto-gb/{z}/{x}/{y}.png`). `&raw=1` draws the full-resolution line from the raw location
+file instead, through health's `healthTrackRawFeature()`; without the health package the page shows only the stored line and offers no raw link.
+
 ## Known limitations (as of writing)
 
 - Legacy registry mapsets have no per-object permission granularity (see Permissions above).
