@@ -7,7 +7,12 @@
 	<div class="header">
 		<a class="btn btn-default btn-sm pull-right" href="{$trackBackUrl|escape}">{tr}Back to day{/tr}</a>
 		<h1>{tr}Track{/tr} - {$trackStart|bit_short_datetime}</h1>
-		<p>{$trackSummary|escape}</p>
+		<p>{$trackSummary|escape}
+			{if $trackCanRaw}
+				&nbsp;{if $trackIsRaw}<a href="{$trackUrl|escape}">{tr}Show the thinned track{/tr}</a>{else}<a href="{$trackUrl|escape}&amp;raw=1">{tr}Full detail{/tr}</a>{/if}
+			{/if}
+			{if $trackRawMissing}<em>&nbsp;{tr}The raw file is not available, showing the thinned track.{/tr}</em>{/if}
+		</p>
 	</div>
 	<div id="leafletTrack"></div>
 </div>
